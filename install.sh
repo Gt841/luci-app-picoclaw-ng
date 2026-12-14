@@ -9,7 +9,7 @@
 #  可选参数：
 #      --tag <vX.Y.Z>   安装指定版本（默认 latest）
 #      --cn             国内网络：优先走 GitHub 加速站（gh-proxy.com 等）
-#      --mirror <前缀>  指定加速站前缀，如 http://gh-proxy.com；设为 none 即直连
+#      --mirror <前缀>  指定加速站前缀，如 https://gh-proxy.com；设为 none 即直连
 #      --no-mirror      只直连 GitHub，不使用任何加速站
 #      --untrusted      APK 直接以 --allow-untrusted 安装（跳过签名尝试）
 #      -n, --dry-run    只解析并打印下载地址，不安装
@@ -48,7 +48,7 @@ luci-app-picoclaw-ng — one-line installer for OpenWrt / iStoreOS
 可选参数：
     --tag <vX.Y.Z>   安装指定版本（默认 latest）
     --cn             国内网络：优先走 GitHub 加速站（gh-proxy.com 等）
-    --mirror <前缀>  指定加速站前缀，如 http://gh-proxy.com；设为 none 即直连
+    --mirror <前缀>  指定加速站前缀，如 https://gh-proxy.com；设为 none 即直连
     --no-mirror      只直连 GitHub，不使用任何加速站
     --untrusted      APK 直接以 --allow-untrusted 安装（跳过签名尝试）
     -n, --dry-run    只解析并打印下载地址，不安装
