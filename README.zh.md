@@ -40,6 +40,34 @@ OpenWrt / iStoreOS 上的 PicoClaw 管理插件（改版）。
 
 ## 安装插件
 
+### 一键安装（换设备 / 新装最省事）
+
+在路由器上以 root 执行一条命令，脚本会自动识别 opkg（≤24.10）或 apk（25.x），下载最新 Release 的 IPK / APK 并安装：
+
+```sh
+wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh
+```
+
+没有 wget 时可用 curl：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh
+```
+
+可选参数（加在 `sh -s --` 后面）：
+
+```sh
+# 固定版本
+wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --tag v3.0.2
+
+# 只解析并打印下载地址，不做任何修改
+wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --dry-run
+```
+
+APK 未签名时脚本会提示并自动改用 `--allow-untrusted`。装完后打开 LuCI → 服务 → PicoClaw 网关，在页面里安装 PicoClaw 本体（仍按 CPU 架构从官方 Release 下载）。
+
+### 手动构建安装
+
 ```bash
 # 在仓库根目录构建 IPK
 python3 scripts/build-ipk.py

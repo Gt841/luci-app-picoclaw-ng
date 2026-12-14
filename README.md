@@ -40,6 +40,34 @@ Install, start and configure PicoClaw from the browser — no SSH, no manual bin
 
 ## Install the plugin
 
+### One-line install (new device / reinstall)
+
+Run one command as root on the router. The script detects opkg (≤24.10) or apk (25.x), fetches the latest release asset and installs it:
+
+```sh
+wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh
+```
+
+Or with curl:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh
+```
+
+Optional flags (after `sh -s --`):
+
+```sh
+# Pin a version
+wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --tag v3.0.2
+
+# Resolve and print download URLs only
+wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --dry-run
+```
+
+If the APK is unsigned the script warns and falls back to `--allow-untrusted`. Afterwards open LuCI → Services → PicoClaw Gateway and install the PicoClaw core from the page (it is still downloaded per CPU architecture from the official releases).
+
+### Manual build and install
+
 ```bash
 # Build the IPK from the repository root
 python3 scripts/build-ipk.py

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **一键安装脚本** — 新增 `install.sh`，在路由器上一条命令完成安装：自动识别 opkg/apk、拉取最新 Release 的 IPK/APK、导入 APK 公钥并在未签名时回退 `--allow-untrusted`；支持 `--tag` 固定版本与 `--dry-run` 预演
 - **iStore 元数据包** — 新增 `apps/picoclaw/app-meta-picoclaw/`，包含软件中心图标与依赖，仅用于商店展示
 - **收录说明** — 新增 `apps/picoclaw/README.md`，记录聚合仓提交流程、`syncapps.yaml` 片段与三处版本同步要求
 
