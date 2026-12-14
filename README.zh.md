@@ -87,14 +87,14 @@ wget -qO- https://ghproxy.net/https://raw.githubusercontent.com/Gt841/luci-app-p
 wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --gitee
 
 # 脚本本身也取不到时，脚本也从 Gitee 镜像取
-wget -qO- https://gitee.com/Gt841/luci-app-picoclaw-ng/raw/main/install.sh | sh -s -- --gitee
+wget -qO- https://gitee.com/youzhisheng/luci-app-picoclaw-ng/raw/main/install.sh | sh -s -- --gitee
 
 # 不是 Gt841 账号，或自建 Gitea / 其他静态目录
 wget -qO- .../install.sh | sh -s -- --gitee <owner>/<repo>
 wget -qO- .../install.sh | sh -s -- --base https://your.host/raw/main
 ```
 
-`--gitee` 默认用 `Gt841/luci-app-picoclaw-ng`，可用 `--gitee owner/repo` 或环境变量 `GITEE_REPO` 覆盖；Gitee 默认分支不是 `main` 时会自动尝试 `master`。
+`--gitee` 默认用 `youzhisheng/luci-app-picoclaw-ng`，可用 `--gitee owner/repo` 或环境变量 `GITEE_REPO` 覆盖；Gitee 默认分支不是 `main` 时会自动尝试 `master`。
 
 > 维护者：Gitee 仓库建好后，在 GitHub 仓库 Settings → Secrets 配置 `GITEE_TOKEN`（可选变量 `GITEE_REPO`），打 tag 时 CI 会自动发布 `packages/` 并推送到 Gitee；本地也可 `PUSH=1 scripts/publish-dist.sh vX.Y.Z` 手动发布。
 

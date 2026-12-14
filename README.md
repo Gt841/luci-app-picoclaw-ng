@@ -87,14 +87,14 @@ On every tag, CI publishes the IPK / APK / key to `packages/<tag>/` in this repo
 wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --gitee
 
 # script itself from the Gitee mirror
-wget -qO- https://gitee.com/Gt841/luci-app-picoclaw-ng/raw/main/install.sh | sh -s -- --gitee
+wget -qO- https://gitee.com/youzhisheng/luci-app-picoclaw-ng/raw/main/install.sh | sh -s -- --gitee
 
 # other account, self-hosted Gitea, or any static directory
 wget -qO- .../install.sh | sh -s -- --gitee <owner>/<repo>
 wget -qO- .../install.sh | sh -s -- --base https://your.host/raw/main
 ```
 
-`--gitee` defaults to `Gt841/luci-app-picoclaw-ng`; override with `--gitee owner/repo` or the `GITEE_REPO` env var. If the Gitee default branch is `master` instead of `main`, the script retries automatically.
+`--gitee` defaults to `youzhisheng/luci-app-picoclaw-ng`; override with `--gitee owner/repo` or the `GITEE_REPO` env var. If the Gitee default branch is `master` instead of `main`, the script retries automatically.
 
 > Maintainers: add a `GITEE_TOKEN` secret (and optional `GITEE_REPO` variable) to the GitHub repo and tag builds will publish `packages/` and push to Gitee; you can also run `PUSH=1 scripts/publish-dist.sh vX.Y.Z` locally.
 

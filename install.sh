@@ -40,7 +40,7 @@ MIRROR=""
 NO_MIRROR=0
 MIRRORS_AUTO="https://gh-proxy.com https://ghproxy.net https://ghfast.top"
 GITEE=0
-GITEE_REPO="${GITEE_REPO:-Gt841/luci-app-picoclaw-ng}"
+GITEE_REPO="${GITEE_REPO:-youzhisheng/luci-app-picoclaw-ng}"
 STATIC_BASE=""
 
 usage() {
