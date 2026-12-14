@@ -61,4 +61,9 @@ fi
 
 if [ "${PUSH:-0}" = 1 ]; then
     git push origin HEAD
+    if git remote get-url gitee >/dev/null 2>&1; then
+        git push gitee HEAD
+    else
+        echo "提示：没有名为 gitee 的远程；可先 git remote add gitee https://gitee.com/<owner>/<repo>.git"
+    fi
 fi
