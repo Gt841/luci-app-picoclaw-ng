@@ -34,7 +34,7 @@ OpenWrt / iStoreOS 上的 PicoClaw 管理插件（改版）。
 ## 环境要求
 
 - OpenWrt 21.02+ 或 iStoreOS，带 LuCI
-- 可访问 GitHub（安装/更新时需要）
+- 可访问 GitHub（安装/更新时需要；国内网络不易直连时，一键安装脚本可加 `--cn` 走加速站）
 - 磁盘空间：PicoClaw 核心 + Launcher 解压后约 63 MB（下载包约 23 MB），请预留 100 MB 以上
 - 内存：本改版不针对小内存设备做裁剪，建议 256 MB 以上
 
@@ -60,11 +60,25 @@ curl -fsSL https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/ins
 # 固定版本
 wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --tag v3.0.2
 
+# 国内网络：优先走加速站（gh-proxy.com → ghproxy.net → ghfast.top，逐个尝试）
+wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --cn
+
+# 指定加速站前缀（该站优先，失败再直连）
+wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --mirror https://gh-proxy.com
+
 # 只解析并打印下载地址，不做任何修改
 wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --dry-run
 ```
 
+默认是直连 GitHub，直连失败会自动改用内置加速站（`--no-mirror` 可关掉）。如果连 `raw.githubusercontent.com` 上的脚本本身都取不到，脚本也可以改从 jsDelivr 拉取：
+
+```sh
+wget -qO- https://cdn.jsdelivr.net/gh/Gt841/luci-app-picoclaw-ng@main/install.sh | sh -s -- --cn
+```
+
 APK 未签名时脚本会提示并自动改用 `--allow-untrusted`。装完后打开 LuCI → 服务 → PicoClaw 网关，在页面里安装 PicoClaw 本体（仍按 CPU 架构从官方 Release 下载）。
+
+> 加速站是第三方中转，只在你能接受其风险时使用；脚本本身只从 GitHub 官方 API 解析地址，下载的 APK 仍由 apk 做签名校验。
 
 ### 手动构建安装
 

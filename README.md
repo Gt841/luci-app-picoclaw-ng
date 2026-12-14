@@ -60,11 +60,25 @@ Optional flags (after `sh -s --`):
 # Pin a version
 wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --tag v3.0.2
 
+# Mainland China: try mirrors first (gh-proxy.com → ghproxy.net → ghfast.top)
+wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --cn
+
+# Force a specific mirror prefix (fallback to direct)
+wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --mirror https://gh-proxy.com
+
 # Resolve and print download URLs only
 wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --dry-run
 ```
 
+GitHub is tried first by default; if that fails the script falls back to the built-in mirrors (`--no-mirror` disables this). If even `raw.githubusercontent.com` is unreachable, fetch the script from jsDelivr instead:
+
+```sh
+wget -qO- https://cdn.jsdelivr.net/gh/Gt841/luci-app-picoclaw-ng@main/install.sh | sh -s -- --cn
+```
+
 If the APK is unsigned the script warns and falls back to `--allow-untrusted`. Afterwards open LuCI → Services → PicoClaw Gateway and install the PicoClaw core from the page (it is still downloaded per CPU architecture from the official releases).
+
+> Mirrors are third-party relays; only use them if you accept that risk. The script still resolves URLs from the official GitHub API, and APKs remain signature-checked by apk.
 
 ### Manual build and install
 

@@ -8,12 +8,16 @@
 #
 #  可选参数：
 #      --tag <vX.Y.Z>   安装指定版本（默认 latest）
+#      --cn             国内网络：优先走 GitHub 加速站（gh-proxy.com 等）
+#      --mirror <前缀>  指定加速站前缀，如 http://gh-proxy.com；设为 none 即直连
+#      --no-mirror      只直连 GitHub，不使用任何加速站
 #      --untrusted      APK 直接以 --allow-untrusted 安装（跳过签名尝试）
 #      -n, --dry-run    只解析并打印下载地址，不安装
 #      -h, --help       显示帮助
 #
 #  说明：
 #    * 自动识别 opkg（OpenWrt <=24.10）/ apk（25.x）并选择 ipk / apk 包
+#    * 默认直连 GitHub；直连失败会自动尝试内置加速站
 #    * 包本身是 Architecture: all，无需匹配 CPU 架构
 #    * PicoClaw 本体仍由插件在 LuCI 页面按架构安装（本脚本只装 LuCI 插件包）
 #    * APK 若未签名，会提示并以 --allow-untrusted 继续安装
@@ -28,6 +32,10 @@ KEY_NAME="luci-app-picoclaw-ng.rsa.pub"
 TAG="latest"
 UNTRUSTED=0
 DRY_RUN=0
+CN=0
+MIRROR=""
+NO_MIRROR=0
+MIRRORS_AUTO="https://gh-proxy.com https://ghproxy.net https://ghfast.top"
 
 usage() {
     cat <<'EOF'
@@ -39,12 +47,16 @@ luci-app-picoclaw-ng — one-line installer for OpenWrt / iStoreOS
 
 可选参数：
     --tag <vX.Y.Z>   安装指定版本（默认 latest）
+    --cn             国内网络：优先走 GitHub 加速站（gh-proxy.com 等）
+    --mirror <前缀>  指定加速站前缀，如 http://gh-proxy.com；设为 none 即直连
+    --no-mirror      只直连 GitHub，不使用任何加速站
     --untrusted      APK 直接以 --allow-untrusted 安装（跳过签名尝试）
     -n, --dry-run    只解析并打印下载地址，不安装
     -h, --help       显示本帮助
 
 说明：
     * 自动识别 opkg（OpenWrt <=24.10）/ apk（25.x）并选择 ipk / apk 包
+    * 默认直连 GitHub；直连失败会自动尝试内置加速站
     * 包本身是 Architecture: all，无需匹配 CPU 架构
     * PicoClaw 本体仍由插件在 LuCI 页面按架构安装（本脚本只装 LuCI 插件包）
     * APK 若未签名，会提示并以 --allow-untrusted 继续安装
@@ -67,6 +79,20 @@ while [ $# -gt 0 ]; do
             [ $# -ge 2 ] || die "--tag 需要一个版本号，例如 --tag v3.0.2"
             TAG="$2"
             shift 2
+            ;;
+        --cn)
+            CN=1
+            shift
+            ;;
+        --mirror)
+            [ $# -ge 2 ] || die "--mirror 需要一个加速站前缀，例如 --mirror https://gh-proxy.com"
+            MIRROR="$2"
+            shift 2
+            if [ "$MIRROR" = "none" ]; then MIRROR=""; NO_MIRROR=1; fi
+            ;;
+        --no-mirror)
+            NO_MIRROR=1
+            shift
             ;;
         --untrusted)
             UNTRUSTED=1
@@ -99,19 +125,63 @@ fi
 [ "$DRY_RUN" = 1 ] || [ "$(id -u)" = 0 ] || die "请用 root 运行"
 
 # ---------- 网络下载（curl → wget → uclient-fetch） ----------
-# fetch <url> [输出文件]；不给输出文件时写 stdout
-fetch() {
-    url="$1"
-    out="${2:-}"
+# fetch_once <url> [输出文件]；不给输出文件时写 stdout
+# 变量统一用 _ 前缀，避免覆盖调用方的 $url / $out（POSIX sh 函数内全是全局变量）
+fetch_once() {
+    _url="$1"
+    _out="${2:-}"
     if command -v curl >/dev/null 2>&1; then
-        if [ -n "$out" ]; then curl -fsSL -o "$out" "$url"; else curl -fsSL "$url"; fi
+        if [ -n "$_out" ]; then curl -fsSL --connect-timeout 10 --max-time 120 -o "$_out" "$_url"; else curl -fsSL --connect-timeout 10 --max-time 120 "$_url"; fi
     elif command -v wget >/dev/null 2>&1; then
-        if [ -n "$out" ]; then wget -q -O "$out" "$url"; else wget -q -O - "$url"; fi
+        if [ -n "$_out" ]; then wget -q -T 20 -O "$_out" "$_url"; else wget -q -T 20 -O - "$_url"; fi
     elif command -v uclient-fetch >/dev/null 2>&1; then
-        if [ -n "$out" ]; then uclient-fetch -q -O "$out" "$url"; else uclient-fetch -q -O - "$url"; fi
+        if [ -n "$_out" ]; then uclient-fetch -q -O "$_out" "$_url"; else uclient-fetch -q -O - "$_url"; fi
     else
         die "没有可用的下载工具（curl / wget / uclient-fetch）"
     fi
+}
+
+# fetch <url> [输出文件]：GitHub 地址支持加速站
+#   默认直连优先，失败后依次尝试内置加速站；--cn 反转为加速站优先
+#   注意：所有提示信息都写 stderr，避免污染 stdout 上的 JSON 输出
+fetch() {
+    _src="$1"
+    _dst="${2:-}"
+    case "$_src" in
+        https://github.com/*|https://api.github.com/*|https://raw.githubusercontent.com/*) ;;
+        *) fetch_once "$_src" "$_dst"; return $? ;;
+    esac
+
+    if [ -n "$MIRROR" ]; then
+        _base="${MIRROR%/}"
+        echo "→ 尝试加速站 ${_base}" >&2
+        fetch_once "${_base}/${_src}" "$_dst" && return 0
+        warn "加速站 ${_base} 下载失败，改为直连"
+        fetch_once "$_src" "$_dst"
+        return $?
+    fi
+
+    if [ "$NO_MIRROR" = 1 ]; then
+        fetch_once "$_src" "$_dst"
+        return $?
+    fi
+
+    if [ "$CN" = 1 ]; then
+        for _base in $MIRRORS_AUTO; do
+            echo "→ 尝试加速站 ${_base}" >&2
+            fetch_once "${_base}/${_src}" "$_dst" && return 0
+        done
+        warn "加速站均不可用，改为直连"
+        fetch_once "$_src" "$_dst"
+        return $?
+    fi
+
+    fetch_once "$_src" "$_dst" && return 0
+    for _base in $MIRRORS_AUTO; do
+        echo "→ 直连失败，改用加速站 ${_base}" >&2
+        fetch_once "${_base}/${_src}" "$_dst" && return 0
+    done
+    return 1
 }
 
 # ---------- 解析 release 资产 ----------
