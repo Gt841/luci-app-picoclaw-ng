@@ -5,7 +5,7 @@ name: Sync to Gitee
 #
 # 前置条件：
 #   1. Gitee 上已建好仓库（默认 youzhisheng/luci-app-picoclaw-ng）
-#   2. GitHub 仓库 Settings → Secrets and variables → Actions 配置 GITEE_TOKEN
+#   2. GitHub 仓库 Settings → Secrets and variables → Actions 配置 GITEE_TOKEN_PICOCLAW_NG
 #      （Gitee 私人令牌，勾选 projects 权限）
 #   3. 可选：配置变量 GITEE_REPO 覆盖默认仓库地址
 
@@ -20,7 +20,7 @@ jobs:
     name: Push main to Gitee
     runs-on: ubuntu-latest
     env:
-      GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+      GITEE_TOKEN: ${{ secrets.GITEE_TOKEN_PICOCLAW_NG || secrets.GITEE_TOKEN }}
       GITEE_REPO: ${{ vars.GITEE_REPO }}
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +31,7 @@ jobs:
       - name: Check GITEE_TOKEN
         run: |
           if [ -z "${GITEE_TOKEN}" ]; then
-            echo "::error::缺少 GITEE_TOKEN。请在 Settings → Secrets and variables → Actions 里添加。"
+            echo "::error::缺少 GITEE_TOKEN_PICOCLAW_NG（或 GITEE_TOKEN）。请在 Settings → Secrets and variables → Actions 里添加。"
             exit 1
           fi
 

@@ -96,7 +96,7 @@ wget -qO- .../install.sh | sh -s -- --base https://your.host/raw/main
 
 `--gitee` defaults to `youzhisheng/luci-app-picoclaw-ng`; override with `--gitee owner/repo` or the `GITEE_REPO` env var. If the Gitee default branch is `master` instead of `main`, the script retries automatically.
 
-> Maintainers: create a Gitee private token with the `projects` scope and save it as `GITEE_TOKEN` under Settings → Secrets and variables → Actions (add a `GITEE_REPO` variable only if the repo path differs). Run Actions → Sync to Gitee → Run workflow once for the initial sync; after that every tag publishes `packages/` and pushes to Gitee automatically. You can also run `PUSH=1 scripts/publish-dist.sh vX.Y.Z` locally.
+> Maintainers: create a Gitee private token with the `projects` scope and save it as `GITEE_TOKEN_PICOCLAW_NG` (the older `GITEE_TOKEN` name also works) under Settings → Secrets and variables → Actions (add a `GITEE_REPO` variable only if the repo path differs). Run Actions → Sync to Gitee → Run workflow once for the initial sync; after that every tag publishes `packages/` and pushes to Gitee automatically. You can also run `PUSH=1 scripts/publish-dist.sh vX.Y.Z` locally.
 
 If the APK is unsigned the script warns and falls back to `--allow-untrusted`. Afterwards open LuCI → Services → PicoClaw Gateway and install the PicoClaw core from the page (it is still downloaded per CPU architecture from the official releases).
 

@@ -64,7 +64,7 @@ jobs:
     permissions:
       contents: write
     env:
-      GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+      GITEE_TOKEN: ${{ secrets.GITEE_TOKEN_PICOCLAW_NG || secrets.GITEE_TOKEN }}
       GITEE_REPO: ${{ vars.GITEE_REPO }}
     steps:
       - uses: actions/checkout@v4
@@ -84,7 +84,7 @@ jobs:
           sh scripts/publish-dist.sh "$GITHUB_REF_NAME"
           git push origin HEAD:main
 
-      # 可选：在仓库 Secrets 里配置 GITEE_TOKEN（Gitee 私人令牌，勾选 projects 权限）
+      # 可选：在仓库 Secrets 里配置 GITEE_TOKEN_PICOCLAW_NG（Gitee 私人令牌，勾选 projects 权限；旧名 GITEE_TOKEN 也可）
       # 及变量 GITEE_REPO（默认 youzhisheng/luci-app-picoclaw-ng）后，打 tag 时会把
       # main 同步到 Gitee；未配置则跳过，不影响 GitHub 侧发布。
       - name: Push to Gitee (optional)
