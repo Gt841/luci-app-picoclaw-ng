@@ -1,0 +1,4 @@
+ipk=luci-app-picoclaw-ng_3.0.2-1_all.ipk
+apk=luci-app-picoclaw-ng-3.0.2-r1.apk
+key=luci-app-picoclaw-ng.rsa.pub
+tag=v3.0.2
