@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **一键安装脚本** — 新增 `install.sh`，在路由器上一条命令完成安装：自动识别 opkg/apk、拉取最新 Release 的 IPK/APK、导入 APK 公钥并在未签名时回退 `--allow-untrusted`；支持 `--tag` 固定版本与 `--dry-run` 预演；新增 `--cn` / `--mirror` 走 GitHub 加速站，直连失败也会自动回退镜像
+- **Gitee 国内镜像** — 新增 `packages/` 发布目录（`packages/latest` + `packages/<tag>/manifest`），`scripts/publish-dist.sh` 负责归档与提交，打 tag 时 CI 自动发布并可推送 Gitee；`install.sh` 新增 `--gitee` / `--base` 静态仓库安装模式，国内可完全不依赖 GitHub
 - **iStore 元数据包** — 新增 `apps/picoclaw/app-meta-picoclaw/`，包含软件中心图标与依赖，仅用于商店展示
 - **收录说明** — 新增 `apps/picoclaw/README.md`，记录聚合仓提交流程、`syncapps.yaml` 片段与三处版本同步要求
 

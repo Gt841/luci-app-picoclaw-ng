@@ -55,3 +55,40 @@ jobs:
           name: luci-app-picoclaw-ng-apk
           path: dist/*.apk
           if-no-files-found: error
+
+  publish-dist:
+    name: Publish packages/ (Gitee mirror)
+    needs: [ipk, apk]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+      GITEE_REPO: ${{ vars.GITEE_REPO }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Download built packages
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish to packages/
+        run: |
+          chmod +x scripts/publish-dist.sh
+          sh scripts/publish-dist.sh "$GITHUB_REF_NAME"
+          git push origin HEAD:main
+
+      # 可选：配置仓库 Secret GITEE_TOKEN（及变量 GITEE_REPO，默认 Gt841/luci-app-picoclaw-ng）
+      # 后会同步推送到 Gitee；未配置则跳过，由 Gitee 仓库镜像自行同步。
+      - name: Push to Gitee (optional)
+        if: env.GITEE_TOKEN != ''
+        run: |
+          repo="${GITEE_REPO:-Gt841/luci-app-picoclaw-ng}"
+          git push "https://oauth2:${GITEE_TOKEN}@gitee.com/${repo}.git" HEAD:main \
+            || git push "https://oauth2:${GITEE_TOKEN}@gitee.com/${repo}.git" HEAD:master

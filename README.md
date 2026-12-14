@@ -78,6 +78,26 @@ wget -qO- https://ghproxy.net/https://raw.githubusercontent.com/Gt841/luci-app-p
 
 jsDelivr also works (branch refs are cached for ~12h): `https://cdn.jsdelivr.net/gh/Gt841/luci-app-picoclaw-ng@main/install.sh`.
 
+### Gitee mirror (mainland China, no GitHub dependency)
+
+On every tag, CI publishes the IPK / APK / key to `packages/<tag>/` in this repo and records the newest tag in `packages/latest`. Once the repo is mirrored or imported on Gitee, the script can install straight from there:
+
+```sh
+# script from GitHub, packages from Gitee
+wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --gitee
+
+# script itself from the Gitee mirror
+wget -qO- https://gitee.com/Gt841/luci-app-picoclaw-ng/raw/main/install.sh | sh -s -- --gitee
+
+# other account, self-hosted Gitea, or any static directory
+wget -qO- .../install.sh | sh -s -- --gitee <owner>/<repo>
+wget -qO- .../install.sh | sh -s -- --base https://your.host/raw/main
+```
+
+`--gitee` defaults to `Gt841/luci-app-picoclaw-ng`; override with `--gitee owner/repo` or the `GITEE_REPO` env var. If the Gitee default branch is `master` instead of `main`, the script retries automatically.
+
+> Maintainers: add a `GITEE_TOKEN` secret (and optional `GITEE_REPO` variable) to the GitHub repo and tag builds will publish `packages/` and push to Gitee; you can also run `PUSH=1 scripts/publish-dist.sh vX.Y.Z` locally.
+
 If the APK is unsigned the script warns and falls back to `--allow-untrusted`. Afterwards open LuCI → Services → PicoClaw Gateway and install the PicoClaw core from the page (it is still downloaded per CPU architecture from the official releases).
 
 > Mirrors are third-party relays; only use them if you accept that risk. The script still resolves URLs from the official GitHub API, and APKs remain signature-checked by apk.
