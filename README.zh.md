@@ -70,11 +70,13 @@ wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/inst
 wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --dry-run
 ```
 
-默认是直连 GitHub，直连失败会自动改用内置加速站（`--no-mirror` 可关掉）。如果连 `raw.githubusercontent.com` 上的脚本本身都取不到，脚本也可以改从 jsDelivr 拉取：
+默认是直连 GitHub，直连失败会自动改用内置加速站（`--no-mirror` 可关掉）。如果连 `raw.githubusercontent.com` 上的脚本本身都取不到，可以先经加速站取脚本，再让它用 `--cn` 装包：
 
 ```sh
-wget -qO- https://cdn.jsdelivr.net/gh/Gt841/luci-app-picoclaw-ng@main/install.sh | sh -s -- --cn
+wget -qO- https://ghproxy.net/https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --cn
 ```
+
+也可以用 jsDelivr（注意分支缓存约 12 小时）：`https://cdn.jsdelivr.net/gh/Gt841/luci-app-picoclaw-ng@main/install.sh`。
 
 APK 未签名时脚本会提示并自动改用 `--allow-untrusted`。装完后打开 LuCI → 服务 → PicoClaw 网关，在页面里安装 PicoClaw 本体（仍按 CPU 架构从官方 Release 下载）。
 

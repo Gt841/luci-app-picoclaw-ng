@@ -70,11 +70,13 @@ wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/inst
 wget -qO- https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --dry-run
 ```
 
-GitHub is tried first by default; if that fails the script falls back to the built-in mirrors (`--no-mirror` disables this). If even `raw.githubusercontent.com` is unreachable, fetch the script from jsDelivr instead:
+GitHub is tried first by default; if that fails the script falls back to the built-in mirrors (`--no-mirror` disables this). If even `raw.githubusercontent.com` is unreachable, bootstrap the script through a mirror and let it use `--cn` for the package:
 
 ```sh
-wget -qO- https://cdn.jsdelivr.net/gh/Gt841/luci-app-picoclaw-ng@main/install.sh | sh -s -- --cn
+wget -qO- https://ghproxy.net/https://raw.githubusercontent.com/Gt841/luci-app-picoclaw-ng/main/install.sh | sh -s -- --cn
 ```
+
+jsDelivr also works (branch refs are cached for ~12h): `https://cdn.jsdelivr.net/gh/Gt841/luci-app-picoclaw-ng@main/install.sh`.
 
 If the APK is unsigned the script warns and falls back to `--allow-untrusted`. Afterwards open LuCI → Services → PicoClaw Gateway and install the PicoClaw core from the page (it is still downloaded per CPU architecture from the official releases).
 
