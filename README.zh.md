@@ -96,7 +96,7 @@ wget -qO- .../install.sh | sh -s -- --base https://your.host/raw/main
 
 `--gitee` 默认用 `youzhisheng/luci-app-picoclaw-ng`，可用 `--gitee owner/repo` 或环境变量 `GITEE_REPO` 覆盖；Gitee 默认分支不是 `main` 时会自动尝试 `master`。
 
-> 维护者：Gitee 仓库建好后，在 GitHub 仓库 Settings → Secrets 配置 `GITEE_TOKEN`（可选变量 `GITEE_REPO`），打 tag 时 CI 会自动发布 `packages/` 并推送到 Gitee；本地也可 `PUSH=1 scripts/publish-dist.sh vX.Y.Z` 手动发布。
+> 维护者：在 Gitee 建好仓库后，生成一个带 `projects` 权限的私人令牌，填到 GitHub 仓库 Settings → Secrets and variables → Actions 的 `GITEE_TOKEN`（仓库路径不同时再加变量 `GITEE_REPO`）。然后在 Actions → Sync to Gitee → Run workflow 手动同步一次；之后每次打 tag，Build packages 会自动发布 `packages/` 并推送到 Gitee。本地也可 `PUSH=1 scripts/publish-dist.sh vX.Y.Z` 手动发布。
 
 APK 未签名时脚本会提示并自动改用 `--allow-untrusted`。装完后打开 LuCI → 服务 → PicoClaw 网关，在页面里安装 PicoClaw 本体（仍按 CPU 架构从官方 Release 下载）。
 
