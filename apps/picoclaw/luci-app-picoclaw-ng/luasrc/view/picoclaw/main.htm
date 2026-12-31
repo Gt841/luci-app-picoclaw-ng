@@ -97,7 +97,7 @@
       <div class="pc-logo">&#129438;</div>
       <div>
         <div class="pc-title">PicoClaw · 皮皮虾，我们走！</div>
-        <div class="pc-sub">OpenWrt 生命周期管理 · 核心版本 v<%=pc_version%> · 配置目录 <%=config_dir%></div>
+        <div class="pc-sub" id="pc-hero-sub">OpenWrt 生命周期管理 · 上游 <%=esc(profile.label)%> v<%=profile.version%> · 配置目录 <%=config_dir%></div>
       </div>
     </div>
     <div class="pc-hero-right">
@@ -142,6 +142,7 @@
       <div class="pc-row"><span class="k">监听端口</span><span class="v mono" id="pc-port"><% if st.listen_port then %><%=st.listen_port%><% else %>-<% end %></span></div>
       <div class="pc-row"><span class="k">内存占用</span><span class="v" id="pc-mem"><% if st.memory_kb and st.memory_kb > 0 then %><%=string.format("%.1f MB", st.memory_kb / 1024)%><% else %>-<% end %></span></div>
       <div class="pc-row"><span class="k">开机自启</span><span class="v" id="pc-autostart-state"><% if st.autostart then %><span class="pc-pill ok">已开启</span><% else %><span class="pc-pill muted">未开启</span><% end %></span></div>
+      <div class="pc-row"><span class="k">上游来源</span><span class="v" id="pc-upstream"><%=esc(profile.label)%> · 目标 v<%=esc(profile.version)%><% if st.version_mismatch then %> <span class="pc-pill warn">需重新安装</span><% end %></span></div>
       <div class="pc-row"><span class="k">当前版本</span><span class="v" id="pc-version"><% if st.version ~= "" then %>v<%=esc(st.version)%><% else %>-<% end %></span></div>
       <div class="pc-row"><span class="k">上游最新版本</span><span class="v" id="pc-latest"><% if st.latest ~= "" then %>v<%=esc(st.latest)%><% else %>-<% end %></span></div>
       <div class="pc-row"><span class="k">核心路径</span><span class="v mono">/usr/bin/picoclaw</span></div>
@@ -182,7 +183,17 @@
     <div class="pc-card-body">
       <div class="pc-progress"><div class="pc-progress-bar" id="pc-progress-bar" style="width:<%=tonumber(inst.progress) or 0%>%"></div></div>
       <div class="pc-install-msg" id="pc-install-msg"><% if inst.state == "running" then %><%=esc(inst.message or "正在安装...")%><% elseif inst.state == "failed" then %><span class="pc-pill bad">失败</span> <%=esc(inst.message or "")%><% elseif inst.state == "success" then %><span class="pc-pill ok">完成</span> <%=esc(inst.message or "")%><% else %>尚未执行安装。选择正确的 CPU 架构后点击「安装核心」。<% end %></div>
-      <div class="pc-install-meta">下载地址由插件内置的固定版本与 SHA256 决定；校验失败会自动回滚。</div>
+      <div class="pc-install-meta" id="pc-install-meta"><%=esc(profile.label)%> v<%=esc(profile.version)%>；下载地址由插件内置的固定版本与 SHA256 决定；配置不兼容时自动回滚。</div>
+      <div class="pc-field" style="margin-top:12px">
+        <label>上游来源（切换后需重新安装核心生效）</label>
+        <select class="pc-select" id="pc-upstream-select">
+          <% for _, u in ipairs(upstreams) do %>
+          <option value="<%=u.id%>" <% if settings.upstream == u.id then %>selected<% end %>><%=esc(u.label)%> · v<%=esc(u.version)%></option>
+          <% end %>
+        </select>
+        <span class="pc-hint" style="color:#c62828;font-weight:600">注意：只支持单向迁移。切换到社区版后，配置会被改写为社区版格式，无法再切回官方版使用；切换前请先导出备份。</span>
+        <span class="pc-hint">切换只修改下载来源，点击「安装核心」或「重新安装核心」后才会替换二进制。官方版配置可直接被社区版加载；若安装后配置不兼容，会自动回滚原版本与配置。</span>
+      </div>
       <div class="pc-field" style="margin-top:12px">
         <label>上游二进制资产（仅影响本次安装/更新）</label>
         <select class="pc-select" id="pc-asset-select">
@@ -222,6 +233,7 @@
 (function () {
   var PC_TOKEN = '<%=csrf_token%>';
   var PC_ACTION = '<%=action_url%>';
+  var PC_CONFIG_DIR = '<%=config_dir%>';
   var LAST = null;
   var BUSY = false;
   var logPaused = false;
@@ -305,6 +317,19 @@
     setText('pc-mem', s.memory_kb > 0 ? (s.memory_kb / 1024).toFixed(1) + ' MB' : '-');
     setText('pc-version', s.version ? 'v' + s.version : '-');
     setText('pc-latest', s.latest ? 'v' + s.latest : '-');
+    setText('pc-hero-sub', 'OpenWrt 生命周期管理 · 上游 ' + s.upstream_label + ' v' + s.upstream_version + ' · 配置目录 ' + PC_CONFIG_DIR);
+    var upEl = $('pc-upstream');
+    if (upEl) upEl.innerHTML = esc(s.upstream_label) + ' · 目标 v' + esc(s.upstream_version) +
+      (s.version_mismatch ? ' <span class="pc-pill warn">需重新安装</span>' : '');
+    var upSel = $('pc-upstream-select');
+    if (upSel && upSel.value !== s.upstream) upSel.value = s.upstream;
+    var metaEl = $('pc-install-meta');
+    if (metaEl) metaEl.textContent = s.upstream_label + ' v' + s.upstream_version + '；下载地址由插件内置的固定版本与 SHA256 决定；配置不兼容时自动回滚。';
+    var installBtn = $('pc-install');
+    if (installBtn) {
+      if (s.version_mismatch) installBtn.textContent = '安装所选上游版本';
+      else installBtn.textContent = s.installed ? '重新安装核心' : '安装核心';
+    }
     setText('pc-arch', s.arch_raw + ' / ' + s.arch_distrib + (s.arch_cpu && s.arch_cpu !== '-' ? ' / CPU v' + s.arch_cpu : ''));
     var assetEl = $('pc-asset');
     if (assetEl) assetEl.innerHTML = s.asset ? esc(s.asset) : '<span class="pc-pill bad">无法自动识别</span>';
@@ -385,7 +410,11 @@
     if (doName === 'install') {
       var sel = $('pc-asset-select');
       var asset = sel ? sel.value : '';
-      if (!window.confirm(LAST && LAST.installed ? '重新安装会覆盖当前核心，是否继续？' : '开始安装 PicoClaw？')) return;
+      var target = LAST ? (LAST.upstream_label + ' v' + LAST.upstream_version) : 'PicoClaw';
+      var warn = (LAST && LAST.upstream === 'community' && LAST.installed && LAST.version !== LAST.upstream_version)
+        ? '\n\n注意：只支持单向迁移，切换到社区版后无法再切回官方版使用。'
+        : '';
+      if (!window.confirm((LAST && LAST.installed ? ('将按 ' + target + ' 重新安装并覆盖当前核心，是否继续？') : ('开始安装 ' + target + '？')) + warn)) return;
       api('install', {asset: asset});
     } else if (doName === 'uninstall') {
       if (!window.confirm('卸载核心程序（保留 /root/.picoclaw 配置数据）？')) return;
@@ -406,6 +435,17 @@
 
   $('pc-debug-input').addEventListener('change', function () {
     api('debug_log', {value: this.checked ? '1' : '0'});
+  });
+
+  $('pc-upstream-select').addEventListener('change', function () {
+    var val = this.value;
+    if (val === 'community' && LAST && LAST.upstream !== 'community') {
+      if (!window.confirm('注意：只支持单向迁移。切换到社区版后，配置会被改写为社区版格式，无法再切回官方版使用。是否继续？')) {
+        this.value = LAST.upstream;
+        return;
+      }
+    }
+    api('save_upstream', {upstream: val});
   });
 
   $('pc-export').addEventListener('click', function () {

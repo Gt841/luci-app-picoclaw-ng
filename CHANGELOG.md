@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
+## [3.0.3] - 2026-12-31
 
 ### Added
+- **上游预设与页面切换** — 控制器内置 `official`（`sipeed/picoclaw` 0.3.1）和 `community`（`afjcjsbx/picoclaw` 0.5.11）两个上游预设，各自固定版本与全架构 SHA256；安装卡片新增上游选择，选择后重新安装核心生效，状态卡与顶部显示当前上游和目标版本
+- **配置兼容性自检与回滚** — 安装器在替换前备份 `config.json` 与 `.security.yml`，安装后执行版本自检和配置加载自检。**上游切换只支持单向迁移：一旦切换到社区版，配置会被改写为社区版格式，无法再切回官方版使用（页面、确认框和文档均有明确提示）。** 实测官方 0.3.1 配置可被社区 0.5.11 加载，社区版配置降回官方 0.3.1 会因未知字段失败，此时自动回滚原版本与配置并重启，避免设备不可用
 - **一键安装脚本** — 新增 `install.sh`，在路由器上一条命令完成安装：自动识别 opkg/apk、拉取最新 Release 的 IPK/APK、导入 APK 公钥并在未签名时回退 `--allow-untrusted`；支持 `--tag` 固定版本与 `--dry-run` 预演；新增 `--cn` / `--mirror` 走 GitHub 加速站，直连失败也会自动回退镜像
 - **Gitee 国内镜像** — 新增 `packages/` 发布目录（`packages/latest` + `packages/<tag>/manifest`），`scripts/publish-dist.sh` 负责归档与提交，打 tag 时 CI 自动发布并可推送 Gitee；`install.sh` 新增 `--gitee` / `--base` 静态仓库安装模式，国内可完全不依赖 GitHub
 - **iStore 元数据包** — 新增 `apps/picoclaw/app-meta-picoclaw/`，包含软件中心图标与依赖，仅用于商店展示

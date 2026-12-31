@@ -14,7 +14,7 @@ Install, start and configure PicoClaw from the browser — no SSH, no manual bin
 | Installing PicoClaw | Manual download + upload | Picks the right official asset for the CPU, installs in the background |
 | Architecture | — | Auto-detects `arm64/armv7/armv6/x86_64/mipsle/riscv64/loong64/s390x`, manual override available |
 | What gets installed | `picoclaw` only | `picoclaw` + `picoclaw-launcher` |
-| Version policy | Follows upstream `latest` | Pinned to the version supported by the plugin (currently `0.3.1`), SHA256 verified |
+| Version policy | Follows upstream `latest` | Built-in official / community upstream presets with pinned versions and SHA256, switchable in the UI |
 | Run modes | Gateway only | **Gateway (default) + on-demand web panel** |
 | Launcher binding | — | `public` by default when opened; port configurable; backup panel on an alternate port |
 | Data | — | Export config / skills / memory, install the bundled OpenWrt skill pack |
@@ -26,7 +26,7 @@ Install, start and configure PicoClaw from the browser — no SSH, no manual bin
 - **Architecture-aware install**: `uname -m` first, then `DISTRIB_ARCH` from `/etc/openwrt_release`, then `/proc/cpuinfo`; maps to official `Linux_*` assets, with a manual dropdown in the install card as fallback.
 - **Background installer**: a procd oneshot performs download, verification, extraction and replacement; the page polls step and progress, so it never gets stuck.
 - **Integrity checks**: SHA256 verification, binaries located anywhere in the extracted tree, version self-check, automatic rollback on failure.
-- **Pinned upstream version**: a future upstream release cannot silently break the plugin.
+- **Upstream presets and switching**: includes official `sipeed/picoclaw` (`0.3.1`) and community-maintained `afjcjsbx/picoclaw` (`0.5.11`), each pinned with per-arch SHA256. Pick the upstream in the install card and reinstall the core to apply; the config is checked against the new binary and the previous binary/config are rolled back automatically if it cannot be loaded.
 - **Data export**: download config, skills, memory or everything as a tarball.
 - **OpenWrt skill pack**: installs bundled diagnostics / backup / app-installer skills into the PicoClaw workspace.
 - **Operation log (audit trail)**: off by default. When enabled, page actions, install/update steps and service start/stop are written to `/etc/picoclaw-luci.log` with 256 KB rotation.
@@ -199,12 +199,18 @@ Both `scripts/build-ipk.py` and `scripts/build-apk-v3.sh` read from those direct
 
 The default mode and port are stored in UCI (`/etc/config/picoclaw`) and read by the init script. The temporary panel flag lives in `/tmp/picoclaw-panel` and disappears after reboot. Runtime output goes to `/var/log/picoclaw.log` and rotates at 2 MB on service start.
 
-## Version policy
+## Version policy and upstream switching
 
-- Installs and updates only to `PC_SUPPORTED_VERSION` (currently `0.3.1`).
-- Every download is checked against the official SHA256 and the extracted binary reports its version.
-- If the installed version is newer than the supported one, the page warns and refuses update/downgrade.
-- When upstream ships a newer release, the page only shows a notice; upgrade happens after the plugin adds support.
+- Two upstream presets are built in, each pinned by repository, version and per-arch SHA256 (never auto-tracks `latest`):
+  - `official`: `sipeed/picoclaw`, currently `0.3.1` (upstream main has been inactive since 2026-08)
+  - `community`: `afjcjsbx/picoclaw`, currently `0.5.11` (community continuation, weekly releases, more features)
+- Selecting an upstream in the install card only changes the download source; the binary is replaced after clicking install/reinstall.
+- Every download verifies the preset's SHA256, then runs a version self-check and a config compatibility self-check.
+- Config compatibility:
+  - **One-way migration only: once you switch to the community edition, the config is rewritten in the community format and you can no longer switch back to the official edition. Export a config backup before switching.**
+  - Official `0.3.1` configs load cleanly under community `0.5.11` (the old `summarize_message_threshold` field only logs a deprecation warning); conversely, configs written by community `0.5.11` contain fields unknown to official `0.3.1`, so switching back to official fails to load.
+  - The installer backs up `config.json` and `.security.yml` before installing, and rolls back the binary and config and restarts the previous service if the new version cannot load the existing config, so the device is never left unusable.
+- When upstream ships a newer release, the page only shows a notice; upgrade happens after the plugin adapts and updates its preset.
 
 ## Operation log (audit trail)
 

@@ -9,7 +9,7 @@ apps/picoclaw/
 ```
 
 - 运行时依赖：PicoClaw 二进制不随包分发，由插件在安装/更新时按 CPU 架构下载并校验 SHA256。
-- 目标版本：上游 PicoClaw v0.3.1（见 `luasrc/controller/picoclaw.lua` 中的 `PC_VERSION`）。
+- 目标版本：内置上游预设 `official`（`sipeed/picoclaw` v0.3.1）与 `community`（`afjcjsbx/picoclaw` v0.5.11），见 `luasrc/controller/picoclaw.lua` 中的 `PC_UPSTREAMS`。
 - 权限模型：服务以 root 运行，配置位于 `/root/.picoclaw`，本插件不做调整。
 
 ## 构建

@@ -17,9 +17,9 @@ local template = require "luci.template"
 local dispatcher = require "luci.dispatcher"
 local uci = require "luci.model.uci".cursor()
 
-PC_VERSION = "0.3.1"
 PC_DEFAULT_PORT = 18800
 PC_DEFAULT_MODE = "gateway"
+PC_DEFAULT_UPSTREAM = "official"
 PC_PANEL_FLAG = "/tmp/picoclaw-panel"
 PC_RUNTIME_LOG = "/var/log/picoclaw.log"
 PC_OPLOG = "/etc/picoclaw-luci.log"
@@ -46,16 +46,58 @@ PC_ASSETS = {
     { id = "Linux_s390x",   label = "s390x（IBM Z）" },
 }
 
-PC_SHA256 = {
-    ["Linux_x86_64"]  = "86f0fe84aa55279352edbe13adfca484a03bcf189e2030b25e34628089069c3f",
-    ["Linux_arm64"]   = "e78ab0de05d000698ff8b32458e71cb3134e52e9eaf540e3323a72e9914de060",
-    ["Linux_armv6"]   = "28c9789be079986bd8b6cea7c82b9c9bda819b58860db0502598149a36407bc8",
-    ["Linux_armv7"]   = "1472e9913d800cc5bf7193e736d85007968dabb58973d0cdac02c7232dcf9b0b",
-    ["Linux_loong64"] = "e944f1a08710117100aa1db825170eb515094912c2cf214415fbb667c2e0fafc",
-    ["Linux_mipsle"]  = "5be2f72018a9663eb673a08a9db5fb6f4626ab1f7430be975b1dbb0efdcf05b2",
-    ["Linux_riscv64"] = "5124e553c8fb6f90cd57f7478a37409d2d98531cb028ca6ead6cc6867650d58a",
-    ["Linux_s390x"]   = "a7154c210384abc67270ae3435e68a92e3e80b6d93db3051f9122fc3f0ffc111",
+-- 上游预设：每个预设固定仓库、版本和各架构 SHA256。
+-- 新增上游时在这里加一项，并同步放宽 picoclaw-install.sh 的 URL 白名单。
+PC_UPSTREAMS = {
+    official = {
+        id = "official",
+        name = "官方版",
+        label = "官方版（sipeed/picoclaw）",
+        repo = "sipeed/picoclaw",
+        version = "0.3.1",
+        sha256 = {
+            ["Linux_x86_64"]  = "86f0fe84aa55279352edbe13adfca484a03bcf189e2030b25e34628089069c3f",
+            ["Linux_arm64"]   = "e78ab0de05d000698ff8b32458e71cb3134e52e9eaf540e3323a72e9914de060",
+            ["Linux_armv6"]   = "28c9789be079986bd8b6cea7c82b9c9bda819b58860db0502598149a36407bc8",
+            ["Linux_armv7"]   = "1472e9913d800cc5bf7193e736d85007968dabb58973d0cdac02c7232dcf9b0b",
+            ["Linux_loong64"] = "e944f1a08710117100aa1db825170eb515094912c2cf214415fbb667c2e0fafc",
+            ["Linux_mipsle"]  = "5be2f72018a9663eb673a08a9db5fb6f4626ab1f7430be975b1dbb0efdcf05b2",
+            ["Linux_riscv64"] = "5124e553c8fb6f90cd57f7478a37409d2d98531cb028ca6ead6cc6867650d58a",
+            ["Linux_s390x"]   = "a7154c210384abc67270ae3435e68a92e3e80b6d93db3051f9122fc3f0ffc111",
+        },
+    },
+    community = {
+        id = "community",
+        name = "社区维护版",
+        label = "社区维护版（afjcjsbx/picoclaw）",
+        repo = "afjcjsbx/picoclaw",
+        version = "0.5.11",
+        sha256 = {
+            ["Linux_x86_64"]  = "3b86f7601d267c04b7c3bffc922b15bd42df3ed49f44ad39d18462e28e7a41a8",
+            ["Linux_arm64"]   = "29ec3f3c7614007ab2e4091fc55835045b4e883c68b71b6eaa4b3e9610ae6ac6",
+            ["Linux_armv6"]   = "1252413ff0ddff4202453ea3f3271328c74e4839d3b9e285d1586081e22edbeb",
+            ["Linux_armv7"]   = "508895ede7273e89276676b60fe26cb864d58f65f7f2f71cded365ab973db42b",
+            ["Linux_loong64"] = "7e35d04057cd95d17234f0f4bd33c1f769d7f2fb011d68f44236885767bbe0e2",
+            ["Linux_mipsle"]  = "0e687d2d87b35a3cdb7631c44bb171c85aa2ea963ed89deea29183507cd2b010",
+            ["Linux_riscv64"] = "ba6829389e03bdf1856eb5f76d265deb873180252e5cb83048e11a24396755b3",
+            ["Linux_s390x"]   = "5c4cfa350cf74071e6c2d9852f2a705ee9ce5dcc445fbc408a9204f4a4907525",
+        },
+    },
 }
+PC_UPSTREAM_ORDER = { "official", "community" }
+
+local PC_ASSET_IDS = {}
+for _, a in ipairs(PC_ASSETS) do
+    PC_ASSET_IDS[a.id] = true
+end
+
+local function get_profile(id)
+    return PC_UPSTREAMS[id or ""] or PC_UPSTREAMS[PC_DEFAULT_UPSTREAM]
+end
+
+local function asset_supported(asset)
+    return asset ~= nil and asset ~= "" and PC_ASSET_IDS[asset] == true
+end
 
 local function trim(s)
     return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", ""))
@@ -130,6 +172,7 @@ function ensure_config()
         launcher_port = tostring(PC_DEFAULT_PORT),
         launcher_public = "1",
         asset = "",
+        upstream = PC_DEFAULT_UPSTREAM,
         debug_log = "0",
     })
     uci:commit("picoclaw")
@@ -144,12 +187,15 @@ function get_settings()
     local public = uci:get("picoclaw", "main", "launcher_public")
     if public == nil then public = "1" end
     local asset = uci:get("picoclaw", "main", "asset") or ""
-    if asset ~= "" and not PC_SHA256[asset] then asset = "" end
+    if asset ~= "" and not asset_supported(asset) then asset = "" end
+    local upstream = uci:get("picoclaw", "main", "upstream") or PC_DEFAULT_UPSTREAM
+    if not PC_UPSTREAMS[upstream] then upstream = PC_DEFAULT_UPSTREAM end
     return {
         mode = mode,
         launcher_port = port,
         launcher_public = (public == "1" or public == "true"),
         asset = asset,
+        upstream = upstream,
         debug_log = uci:get("picoclaw", "main", "debug_log") == "1",
     }
 end
@@ -159,7 +205,7 @@ function save_settings(mode, port, public, asset, debug_log)
     if mode ~= "gateway" and mode ~= "launcher" then mode = PC_DEFAULT_MODE end
     port = tonumber(port) or PC_DEFAULT_PORT
     if port < 1 or port > 65535 then port = PC_DEFAULT_PORT end
-    if asset and asset ~= "" and not PC_SHA256[asset] then asset = "" end
+    if asset and asset ~= "" and not asset_supported(asset) then asset = "" end
     uci:set("picoclaw", "main", "mode", mode)
     uci:set("picoclaw", "main", "launcher_port", tostring(port))
     uci:set("picoclaw", "main", "launcher_public", public and "1" or "0")
@@ -320,37 +366,42 @@ function get_local_version()
     return v
 end
 
-local _latest_cache = nil
+local _latest_cache = {}
 
-local function cached_latest()
-    if _latest_cache then return _latest_cache end
-    local c = read_file("/tmp/picoclaw-latest.cache") or ""
+local function latest_cache_file(profile_id)
+    return "/tmp/picoclaw-latest-" .. tostring(profile_id) .. ".cache"
+end
+
+local function cached_latest(profile_id)
+    if _latest_cache[profile_id] then return _latest_cache[profile_id] end
+    local c = read_file(latest_cache_file(profile_id)) or ""
     local ts = tonumber(c:match("ts=(%d+)"))
     local v = c:match("version=([%w%.%-]+)")
     if ts and v and (os.time() - ts) < 3600 then
-        _latest_cache = v
+        _latest_cache[profile_id] = v
         return v
     end
     return ""
 end
 
-local function fetch_latest(force)
+local function fetch_latest(force, profile)
     if not force then
-        local c = cached_latest()
+        local c = cached_latest(profile.id)
         if c ~= "" then return c end
     end
+    local api_url = "https://api.github.com/repos/" .. profile.repo .. "/releases/latest"
     local tool = trim(sys.exec("command -v curl 2>/dev/null") or "")
     local cmd
     if tool ~= "" then
-        cmd = "curl -fsSL --max-time 8 https://api.github.com/repos/sipeed/picoclaw/releases/latest 2>/dev/null"
+        cmd = "curl -fsSL --max-time 8 " .. api_url .. " 2>/dev/null"
     else
         local uf = trim(sys.exec("command -v uclient-fetch 2>/dev/null") or "")
         if uf ~= "" then
-            cmd = "uclient-fetch -q -O - --timeout=8 https://api.github.com/repos/sipeed/picoclaw/releases/latest 2>/dev/null"
+            cmd = "uclient-fetch -q -O - --timeout=8 " .. api_url .. " 2>/dev/null"
         else
             local wg = trim(sys.exec("command -v wget 2>/dev/null") or "")
             if wg ~= "" then
-                cmd = "wget -q -O - --timeout=8 https://api.github.com/repos/sipeed/picoclaw/releases/latest 2>/dev/null"
+                cmd = "wget -q -O - --timeout=8 " .. api_url .. " 2>/dev/null"
             end
         end
     end
@@ -358,12 +409,12 @@ local function fetch_latest(force)
     local body = sys.exec(cmd) or ""
     local v = body:match('"tag_name"%s*:%s*"v?([%w%.%-]+)"') or ""
     if v ~= "" then
-        _latest_cache = v
-        local f = io.open("/tmp/picoclaw-latest.cache", "w")
+        _latest_cache[profile.id] = v
+        local f = io.open(latest_cache_file(profile.id), "w")
         if f then
             f:write("ts=", tostring(os.time()), "\nversion=", v, "\n")
             f:close()
-            pcall(nixio.fs.chmod, "/tmp/picoclaw-latest.cache", 384)
+            pcall(nixio.fs.chmod, latest_cache_file(profile.id), 384)
         end
     end
     return v
@@ -420,29 +471,32 @@ function write_install_status(state, step, message, pid, progress)
     return true
 end
 
-function start_background_install(asset)
+function start_background_install(asset, profile)
     if not nixio.fs.access(PC_INSTALL_SCRIPT) or not nixio.fs.access(PC_INSTALL_INIT) then
         return false, "安装组件缺失（请重新安装插件）"
     end
-    local sha = PC_SHA256[asset]
-    if not sha then return false, "未知的架构资产：" .. tostring(asset) end
+    profile = profile or get_profile(get_settings().upstream)
+    if not asset_supported(asset) then return false, "未知的架构资产：" .. tostring(asset) end
+    local sha = profile.sha256[asset]
+    if not sha then return false, profile.name .. " 不支持该架构资产：" .. tostring(asset) end
     local url = string.format(
-        "https://github.com/sipeed/picoclaw/releases/download/v%s/picoclaw_%s.tar.gz",
-        PC_VERSION, asset)
+        "https://github.com/%s/releases/download/v%s/picoclaw_%s.tar.gz",
+        profile.repo, profile.version, asset)
 
     local f = io.open(PC_INSTALL_ARGS, "w")
     if not f then return false, "无法写入安装参数" end
-    f:write("VERSION=", shq(PC_VERSION), "\n")
+    f:write("VERSION=", shq(profile.version), "\n")
     f:write("ARCH=", shq(asset), "\n")
     f:write("EXPECTED=", shq(sha), "\n")
     f:write("URL=", shq(url), "\n")
+    f:write("UPSTREAM=", shq(profile.id), "\n")
     f:close()
     pcall(nixio.fs.chmod, PC_INSTALL_ARGS, 384)
 
     os.remove(PC_INSTALL_STATUS)
     os.remove(PC_INSTALL_LOG)
     write_install_status("running", "starting", "正在启动安装进程", 0)
-    oplog("INSTALL", "requested version=%s asset=%s", PC_VERSION, asset)
+    oplog("INSTALL", "requested upstream=%s version=%s asset=%s", profile.id, profile.version, asset)
     sys.exec(PC_INSTALL_INIT .. " start >/dev/null 2>&1")
     return true
 end
@@ -453,9 +507,11 @@ end
 
 function build_status()
     local settings = get_settings()
+    local profile = get_profile(settings.upstream)
     local arch = detect_arch()
     local panel = read_panel()
     local installed = is_installed()
+    local local_version = get_local_version()
     local pid, pname = find_pid()
     local running = pid ~= ""
     local mode = panel.active and "launcher" or settings.mode
@@ -499,9 +555,15 @@ function build_status()
         url = url,
         memory_kb = mem_kb,
         autostart = service_autostart(),
-        version = get_local_version(),
-        supported = PC_VERSION,
-        latest = cached_latest(),
+        version = local_version,
+        supported = profile.version,
+        upstream = profile.id,
+        upstream_name = profile.name,
+        upstream_label = profile.label,
+        upstream_repo = profile.repo,
+        upstream_version = profile.version,
+        version_mismatch = installed and local_version ~= "" and local_version ~= profile.version,
+        latest = cached_latest(profile.id),
         arch = arch,
         asset = asset,
         asset_src = asset_src,
@@ -529,6 +591,12 @@ local function status_json()
         '"autostart":' .. (s.autostart and "true" or "false"),
         '"version":' .. jstr(s.version),
         '"supported":' .. jstr(s.supported),
+        '"upstream":' .. jstr(s.upstream),
+        '"upstream_name":' .. jstr(s.upstream_name),
+        '"upstream_label":' .. jstr(s.upstream_label),
+        '"upstream_repo":' .. jstr(s.upstream_repo),
+        '"upstream_version":' .. jstr(s.upstream_version),
+        '"version_mismatch":' .. (s.version_mismatch and "true" or "false"),
         '"latest":' .. jstr(s.latest),
         '"arch_raw":' .. jstr(s.arch.raw),
         '"arch_distrib":' .. jstr(s.arch.distrib),
@@ -626,6 +694,7 @@ end
 local function handle_api()
     local op = http.formvalue("do") or ""
     local settings = get_settings()
+    local profile = get_profile(settings.upstream)
     local arch = detect_arch()
     local asset
 
@@ -701,12 +770,12 @@ local function handle_api()
         end
         asset = http.formvalue("asset") or ""
         if asset == "" then asset = selected_asset(settings, arch) end
-        if asset == "" or not PC_SHA256[asset] then
+        if asset == "" or not asset_supported(asset) then
             return reply_json(false, "无法确定 CPU 架构，请在页面上手动选择对应资产")
         end
-        local ok, err = start_background_install(asset)
+        local ok, err = start_background_install(asset, profile)
         if not ok then return reply_json(false, err) end
-        return reply_json(true, "已开始后台安装：" .. asset)
+        return reply_json(true, "已开始后台安装：" .. profile.label .. " v" .. profile.version .. "（" .. asset .. "）")
 
     elseif op == "uninstall" then
         oplog("SERVICE", "uninstall core")
@@ -737,9 +806,25 @@ local function handle_api()
         oplog("SETTINGS", "debug_log=%s", dbg and "1" or "0")
         return reply_json(true, dbg and "诊断日志已开启" or "诊断日志已关闭")
 
+    elseif op == "save_upstream" then
+        local upstream = http.formvalue("upstream") or ""
+        local p = PC_UPSTREAMS[upstream]
+        if not p then return reply_json(false, "未知的上游来源") end
+        uci:set("picoclaw", "main", "upstream", upstream)
+        uci:commit("picoclaw")
+        oplog("SETTINGS", "upstream=%s version=%s", upstream, p.version)
+        local msg = "已选择 " .. p.label .. " v" .. p.version .. "，重新安装核心后生效"
+        if is_installed() then
+            local lv = get_local_version()
+            if lv ~= "" and lv ~= p.version then
+                msg = msg .. "（当前已安装 v" .. lv .. "）"
+            end
+        end
+        return reply_json(true, msg, { upstream = upstream, upstream_version = p.version })
+
     elseif op == "check_update" then
-        local latest = fetch_latest(true)
-        return reply_json(true, latest ~= "" and ("上游最新版本：" .. latest) or "无法获取上游版本", {
+        local latest = fetch_latest(true, profile)
+        return reply_json(true, latest ~= "" and ("上游最新版本（" .. profile.name .. "）：" .. latest) or "无法获取上游版本", {
             latest = latest,
         })
 
@@ -800,6 +885,12 @@ function action_main()
 
     local st = build_status()
     local inst = read_install_status()
+    local settings = get_settings()
+    local profile = get_profile(settings.upstream)
+    local upstreams = {}
+    for _, id in ipairs(PC_UPSTREAM_ORDER) do
+        upstreams[#upstreams + 1] = PC_UPSTREAMS[id]
+    end
     local install_log = ""
     if inst.state ~= "" and nixio.fs.access(PC_INSTALL_LOG) then
         install_log = sys.exec("tail -n 80 " .. PC_INSTALL_LOG .. " 2>/dev/null") or ""
@@ -813,10 +904,12 @@ function action_main()
         install_log = html_escape(install_log),
         logs = html_escape(log_tail(60)),
         esc = html_escape,
-        settings = get_settings(),
+        settings = settings,
+        profile = profile,
+        upstreams = upstreams,
         arch = st.arch,
         assets = PC_ASSETS,
-        pc_version = PC_VERSION,
+        pc_version = profile.version,
         runtime = _VERSION or "",
         config_dir = PC_CONFIG_DIR,
         runtime_log = PC_RUNTIME_LOG,

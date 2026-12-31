@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-Build IPK + source tarball for luci-app-picoclaw-ng v3.0.2
+Build IPK + source tarball for luci-app-picoclaw-ng v3.0.3
 
 沿用 v1.1.6 的 tar.gz 三层嵌套做法（不用 AR），本版差异：
   - OpenClash 风格生命周期页面：启停/重启/自启/面板/导出/日志
   - 双运行模式（Gateway / Launcher），Gateway 默认；面板临时开启、备用端口
-  - 按 CPU 架构自动选择上游资产（可手动覆盖），固定 0.3.1 + SHA256 校验
+  - 按 CPU 架构自动选择上游资产（可手动覆盖），官方/社区上游预设 + 固定版本 + SHA256 校验
   - 同时产出源码包 luci-app-picoclaw-ng-<ver>-source.tar.gz
 
 用法（在仓库根目录执行）：
@@ -23,7 +23,7 @@ import time
 import hashlib
 
 PKG_NAME = "luci-app-picoclaw-ng"
-PKG_VERSION = "3.0.2"
+PKG_VERSION = "3.0.3"
 PKG_RELEASE = "1"
 PKG_ARCH = "all"
 
@@ -184,7 +184,7 @@ def build_control_tar_gz(installed_size):
         'Maintainer: Gt841 <Gt841@users.noreply.github.com>\n'
         'Architecture: %s\n'
         'Installed-Size: %d\n'
-        'Description:  LuCI app for PicoClaw 0.3.1 (Gateway/Launcher, arch-aware auto-install)\n'
+        'Description:  LuCI app for PicoClaw (Gateway/Launcher, official/community upstream presets)\n'
     ) % (PKG_NAME, PKG_VERSION, PKG_RELEASE, PKG_NAME, PKG_NAME, epoch, PKG_ARCH, installed_size)
 
     buf = io.BytesIO()

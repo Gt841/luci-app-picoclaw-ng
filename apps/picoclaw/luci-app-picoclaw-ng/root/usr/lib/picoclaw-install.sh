@@ -30,8 +30,10 @@ LOCK=/var/lock/picoclaw-install.lock
 echo "$VERSION"  | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || exit 0
 echo "$ARCH"     | grep -qE '^[A-Za-z0-9_]+$'            || exit 0
 echo "$EXPECTED" | grep -qE '^[0-9a-fA-F]{64}$'          || exit 0
+UPSTREAM="${UPSTREAM:-official}"
+echo "$UPSTREAM" | grep -qE '^[a-z][a-z0-9_-]*$'         || exit 0
 case "$URL" in
-    https://github.com/sipeed/picoclaw/releases/download/*) ;;
+    https://github.com/sipeed/picoclaw/releases/download/*|https://github.com/afjcjsbx/picoclaw/releases/download/*) ;;
     *) exit 0 ;;
 esac
 
@@ -111,8 +113,8 @@ fail() {
 : > "$LOG"
 STEP=prepare
 write_status running "$STEP" "正在准备安装环境" 2
-log "installer start pid=$$ version=$VERSION arch=$ARCH"
-audit "version=$VERSION arch=$ARCH url=$URL expected=$EXPECTED"
+log "installer start pid=$$ upstream=$UPSTREAM version=$VERSION arch=$ARCH"
+audit "upstream=$UPSTREAM version=$VERSION arch=$ARCH url=$URL expected=$EXPECTED"
 
 rm -rf "$WORK"
 mkdir -p "$WORK" || fail "无法创建临时目录 $WORK"
@@ -231,6 +233,23 @@ log "found core=$CORE_SRC launcher=$LAUNCHER_SRC"
 # ---------- 7. 停止服务、备份、替换 ----------
 STEP=install
 write_status running "$STEP" "正在安装到 /usr/bin" 92
+
+CONFIG_BACKUP="$WORK/config.json.bak"
+SEC_BACKUP="$WORK/security.yml.bak"
+CONFIG_BACKED=0
+SEC_BACKED=0
+if [ -f /root/.picoclaw/config.json ]; then
+    if cp -f /root/.picoclaw/config.json "$CONFIG_BACKUP" 2>/dev/null; then
+        CONFIG_BACKED=1
+    fi
+fi
+if [ -f /root/.picoclaw/.security.yml ]; then
+    if cp -f /root/.picoclaw/.security.yml "$SEC_BACKUP" 2>/dev/null; then
+        SEC_BACKED=1
+    fi
+fi
+log "config backup config=$CONFIG_BACKED security=$SEC_BACKED"
+
 log "stopping service"
 /etc/init.d/picoclaw stop >> "$LOG" 2>&1
 killall picoclaw picoclaw-launcher 2>/dev/null
@@ -249,6 +268,14 @@ rollback() {
         fi
     done
     chmod 755 /usr/bin/picoclaw /usr/bin/picoclaw-launcher 2>/dev/null
+    if [ "$CONFIG_BACKED" = "1" ] && [ -f "$CONFIG_BACKUP" ]; then
+        cp -f "$CONFIG_BACKUP" /root/.picoclaw/config.json 2>/dev/null
+        log "config restored from backup"
+    fi
+    if [ "$SEC_BACKED" = "1" ] && [ -f "$SEC_BACKUP" ]; then
+        cp -f "$SEC_BACKUP" /root/.picoclaw/.security.yml 2>/dev/null
+        log "security config restored from backup"
+    fi
     log "binaries rolled back"
 }
 
@@ -264,7 +291,8 @@ VOUT=$(HOME=/root /usr/bin/picoclaw version 2>&1 | tr -d '\033' | sed 's/\[[0-9;
 if ! printf '%s\n' "$VOUT" | grep -qE "(^|[^0-9.])v?$VERSION([^0-9.]|$)"; then
     log "version self-check failed output=$(printf '%s' "$VOUT" | head -n 1)"
     rollback
-    fail "安装后的版本不是 v$VERSION，已回滚"
+    /etc/init.d/picoclaw start >> "$LOG" 2>&1
+    fail "安装后的版本不是 v$VERSION，已回滚原核心与配置"
 fi
 log "version self-check ok: $VERSION"
 
@@ -282,6 +310,21 @@ else
 fi
 mkdir -p /root/.picoclaw/workspace/skills 2>/dev/null
 
+# ---------- 8.6 配置兼容性自检 ----------
+# 社区版与官方版对未知字段的处理不同：配置无法被新核心加载时回滚核心和配置，
+# 避免切换上游后 gateway 启动失败而无法使用。
+STEP=verify
+write_status running "$STEP" "正在校验配置与当前上游的兼容性" 96
+CFG_OUT=$(HOME=/root /usr/bin/picoclaw --no-color status 2>&1 | tr -d '\033' | sed 's/\[[0-9;]*m//g')
+if printf '%s\n' "$CFG_OUT" | grep -qE 'Failed to load config|Error loading config|contains unknown field'; then
+    CFG_ERR=$(printf '%s\n' "$CFG_OUT" | grep -m1 -E 'Failed to load config|Error loading config|contains unknown field' | cut -c1-240)
+    log "config self-check failed: $CFG_ERR"
+    rollback
+    /etc/init.d/picoclaw start >> "$LOG" 2>&1
+    fail "当前配置无法被 $UPSTREAM v$VERSION 加载（可能含有该上游不支持的字段），已回滚原核心与配置"
+fi
+log "config self-check ok"
+
 # ---------- 9. 启动服务 ----------
 STEP=start
 write_status running "$STEP" "正在启动 PicoClaw 服务" 97
@@ -295,6 +338,6 @@ rm -rf "$WORK"
 rm -f "$ARGS"
 
 STEP=done
-write_status success "$STEP" "安装完成：PicoClaw v$VERSION 已安装并重启服务" 100
-log "install complete version=$VERSION"
+write_status success "$STEP" "安装完成：PicoClaw v$VERSION（$UPSTREAM）已安装并重启服务" 100
+log "install complete upstream=$UPSTREAM version=$VERSION"
 exit 0

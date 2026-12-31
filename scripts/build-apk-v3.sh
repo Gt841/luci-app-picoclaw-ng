@@ -8,7 +8,7 @@
 #      sh scripts/build-apk-v3.sh
 #
 #  可选环境变量：
-#      PC_VERSION=3.0.2-r1     包版本
+#      PC_VERSION=3.0.3-r1     包版本
 #      PC_SIGN_KEY=/path/key.rsa
 #                              用该私钥签名；同目录需有 key.rsa.pub
 #      PC_ALLOW_UNTRUSTED=1    额外输出未签名安装提示
@@ -32,7 +32,7 @@ if ! tr -d '\r' < "$0" | cmp -s - "$0"; then
 fi
 
 PKG_NAME="luci-app-picoclaw-ng"
-PC_VERSION="${PC_VERSION:-3.0.2-r1}"
+PC_VERSION="${PC_VERSION:-3.0.3-r1}"
 SIGN_KEY="${PC_SIGN_KEY:-}"
 PKG_MAINTAINER="Gt841 <Gt841@users.noreply.github.com>"
 PKG_URL="https://github.com/Gt841/luci-app-picoclaw-ng"
@@ -188,7 +188,7 @@ rm -f "$OUT_APK"
 set -- apk mkpkg -F "$BUILD_DIR/root" \
     -I "name:${PKG_NAME}" \
     -I "version:${PC_VERSION}" \
-    -I "description:LuCI app for PicoClaw 0.3.1 (Gateway/Launcher, arch-aware auto-install)" \
+    -I "description:LuCI app for PicoClaw (Gateway/Launcher, official/community upstream presets)" \
     -I "arch:noarch" \
     -I "license:MIT" \
     -I "origin:${PKG_NAME}" \
