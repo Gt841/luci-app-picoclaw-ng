@@ -20,6 +20,7 @@ local uci = require "luci.model.uci".cursor()
 PC_DEFAULT_PORT = 18800
 PC_DEFAULT_MODE = "gateway"
 PC_DEFAULT_UPSTREAM = "official"
+PC_DEFAULT_MIRROR = "auto"
 PC_PANEL_FLAG = "/tmp/picoclaw-panel"
 PC_RUNTIME_LOG = "/var/log/picoclaw.log"
 PC_OPLOG = "/etc/picoclaw-luci.log"
@@ -86,6 +87,42 @@ PC_UPSTREAMS = {
 }
 PC_UPSTREAM_ORDER = { "official", "community" }
 
+-- 内核下载线路：mode=auto 依次尝试加速站后回退直连；fixed 先走指定加速站再回退直连。
+-- 新增加速站需同步更新 picoclaw-install.sh 的白名单与候选列表。
+PC_MIRRORS = {
+    auto = {
+        id = "auto",
+        label = "自动（加速站优先，失败回退直连）",
+        mode = "auto",
+        prefix = "",
+    },
+    direct = {
+        id = "direct",
+        label = "直连 GitHub",
+        mode = "direct",
+        prefix = "",
+    },
+    ghproxy = {
+        id = "ghproxy",
+        label = "ghproxy.net",
+        mode = "fixed",
+        prefix = "https://ghproxy.net",
+    },
+    ghproxy_com = {
+        id = "ghproxy_com",
+        label = "gh-proxy.com",
+        mode = "fixed",
+        prefix = "https://gh-proxy.com",
+    },
+    ghfast = {
+        id = "ghfast",
+        label = "ghfast.top",
+        mode = "fixed",
+        prefix = "https://ghfast.top",
+    },
+}
+PC_MIRROR_ORDER = { "auto", "direct", "ghproxy", "ghproxy_com", "ghfast" }
+
 local PC_ASSET_IDS = {}
 for _, a in ipairs(PC_ASSETS) do
     PC_ASSET_IDS[a.id] = true
@@ -93,6 +130,10 @@ end
 
 local function get_profile(id)
     return PC_UPSTREAMS[id or ""] or PC_UPSTREAMS[PC_DEFAULT_UPSTREAM]
+end
+
+local function get_mirror(id)
+    return PC_MIRRORS[id or ""] or PC_MIRRORS[PC_DEFAULT_MIRROR]
 end
 
 local function asset_supported(asset)
@@ -173,6 +214,7 @@ function ensure_config()
         launcher_public = "1",
         asset = "",
         upstream = PC_DEFAULT_UPSTREAM,
+        mirror = PC_DEFAULT_MIRROR,
         debug_log = "0",
     })
     uci:commit("picoclaw")
@@ -190,12 +232,15 @@ function get_settings()
     if asset ~= "" and not asset_supported(asset) then asset = "" end
     local upstream = uci:get("picoclaw", "main", "upstream") or PC_DEFAULT_UPSTREAM
     if not PC_UPSTREAMS[upstream] then upstream = PC_DEFAULT_UPSTREAM end
+    local mirror = uci:get("picoclaw", "main", "mirror") or PC_DEFAULT_MIRROR
+    if not PC_MIRRORS[mirror] then mirror = PC_DEFAULT_MIRROR end
     return {
         mode = mode,
         launcher_port = port,
         launcher_public = (public == "1" or public == "true"),
         asset = asset,
         upstream = upstream,
+        mirror = mirror,
         debug_log = uci:get("picoclaw", "main", "debug_log") == "1",
     }
 end
@@ -471,11 +516,13 @@ function write_install_status(state, step, message, pid, progress)
     return true
 end
 
-function start_background_install(asset, profile)
+function start_background_install(asset, profile, mirror)
     if not nixio.fs.access(PC_INSTALL_SCRIPT) or not nixio.fs.access(PC_INSTALL_INIT) then
         return false, "安装组件缺失（请重新安装插件）"
     end
-    profile = profile or get_profile(get_settings().upstream)
+    local settings = get_settings()
+    profile = profile or get_profile(settings.upstream)
+    mirror = mirror or get_mirror(settings.mirror)
     if not asset_supported(asset) then return false, "未知的架构资产：" .. tostring(asset) end
     local sha = profile.sha256[asset]
     if not sha then return false, profile.name .. " 不支持该架构资产：" .. tostring(asset) end
@@ -490,13 +537,15 @@ function start_background_install(asset, profile)
     f:write("EXPECTED=", shq(sha), "\n")
     f:write("URL=", shq(url), "\n")
     f:write("UPSTREAM=", shq(profile.id), "\n")
+    f:write("MIRROR_MODE=", shq(mirror.mode), "\n")
+    f:write("MIRROR_PREFIX=", shq(mirror.prefix), "\n")
     f:close()
     pcall(nixio.fs.chmod, PC_INSTALL_ARGS, 384)
 
     os.remove(PC_INSTALL_STATUS)
     os.remove(PC_INSTALL_LOG)
     write_install_status("running", "starting", "正在启动安装进程", 0)
-    oplog("INSTALL", "requested upstream=%s version=%s asset=%s", profile.id, profile.version, asset)
+    oplog("INSTALL", "requested upstream=%s version=%s asset=%s mirror=%s", profile.id, profile.version, asset, mirror.id)
     sys.exec(PC_INSTALL_INIT .. " start >/dev/null 2>&1")
     return true
 end
@@ -562,6 +611,7 @@ function build_status()
         upstream_label = profile.label,
         upstream_repo = profile.repo,
         upstream_version = profile.version,
+        mirror = settings.mirror,
         version_mismatch = installed and local_version ~= "" and local_version ~= profile.version,
         latest = cached_latest(profile.id),
         arch = arch,
@@ -596,6 +646,7 @@ local function status_json()
         '"upstream_label":' .. jstr(s.upstream_label),
         '"upstream_repo":' .. jstr(s.upstream_repo),
         '"upstream_version":' .. jstr(s.upstream_version),
+        '"mirror":' .. jstr(s.mirror),
         '"version_mismatch":' .. (s.version_mismatch and "true" or "false"),
         '"latest":' .. jstr(s.latest),
         '"arch_raw":' .. jstr(s.arch.raw),
@@ -822,6 +873,47 @@ local function handle_api()
         end
         return reply_json(true, msg, { upstream = upstream, upstream_version = p.version })
 
+    elseif op == "save_mirror" then
+        local mirror_id = http.formvalue("mirror") or ""
+        local m = PC_MIRRORS[mirror_id]
+        if not m then return reply_json(false, "未知的下载线路") end
+        uci:set("picoclaw", "main", "mirror", mirror_id)
+        uci:commit("picoclaw")
+        oplog("SETTINGS", "mirror=%s", mirror_id)
+        return reply_json(true, "下载线路已保存：" .. m.label, { mirror = mirror_id })
+
+    elseif op == "test_mirrors" then
+        if trim(sys.exec("command -v curl 2>/dev/null") or "") == "" then
+            return reply_json(false, "缺少 curl，无法测试下载线路")
+        end
+        local test_url = string.format(
+            "https://github.com/%s/releases/download/v%s/picoclaw_%s_checksums.txt",
+            profile.repo, profile.version, profile.version)
+        local items = {}
+        for _, id in ipairs(PC_MIRROR_ORDER) do
+            local m = PC_MIRRORS[id]
+            if m.mode ~= "auto" then
+                local url = m.prefix ~= "" and (m.prefix .. "/" .. test_url) or test_url
+                local out = sys.exec(
+                    "curl -sL -o /dev/null --connect-timeout 5 --max-time 10 -w '%{http_code} %{time_total}' " ..
+                    shq(url) .. " 2>/dev/null") or ""
+                local code, t = out:match("^(%d+)%s+([%d%.]+)")
+                local ms = 0
+                if t then ms = math.floor((tonumber(t) or 0) * 1000 + 0.5) end
+                local ok = (code == "200")
+                items[#items + 1] = '{"id":' .. jstr(m.id) ..
+                    ',"label":' .. jstr(m.label) ..
+                    ',"ok":' .. (ok and "true" or "false") ..
+                    ',"code":' .. jstr(code or "") ..
+                    ',"latency_ms":' .. tostring(ms) .. "}"
+                oplog("MIRROR", "test id=%s code=%s latency_ms=%s", m.id, tostring(code or ""), tostring(ms))
+            end
+        end
+        http.prepare_content("application/json")
+        http.write('{"ok":true,"message":' .. jstr("线路测试完成") ..
+            ',"results":[' .. table.concat(items, ",") .. "]}")
+        return
+
     elseif op == "check_update" then
         local latest = fetch_latest(true, profile)
         return reply_json(true, latest ~= "" and ("上游最新版本（" .. profile.name .. "）：" .. latest) or "无法获取上游版本", {
@@ -891,6 +983,10 @@ function action_main()
     for _, id in ipairs(PC_UPSTREAM_ORDER) do
         upstreams[#upstreams + 1] = PC_UPSTREAMS[id]
     end
+    local mirrors = {}
+    for _, id in ipairs(PC_MIRROR_ORDER) do
+        mirrors[#mirrors + 1] = PC_MIRRORS[id]
+    end
     local install_log = ""
     if inst.state ~= "" and nixio.fs.access(PC_INSTALL_LOG) then
         install_log = sys.exec("tail -n 80 " .. PC_INSTALL_LOG .. " 2>/dev/null") or ""
@@ -907,6 +1003,7 @@ function action_main()
         settings = settings,
         profile = profile,
         upstreams = upstreams,
+        mirrors = mirrors,
         arch = st.arch,
         assets = PC_ASSETS,
         pc_version = profile.version,

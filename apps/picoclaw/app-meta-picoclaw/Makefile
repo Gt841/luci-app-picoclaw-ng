@@ -5,7 +5,7 @@
 
 include $(TOPDIR)/rules.mk
 
-PKG_VERSION:=3.0.3
+PKG_VERSION:=3.0.4
 PKG_RELEASE:=1
 META_TITLE:=PicoClaw 网关
 META_TITLE.en:=PicoClaw Gateway

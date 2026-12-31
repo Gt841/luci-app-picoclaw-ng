@@ -89,6 +89,18 @@
 
 .pc-hidden{display:none!important}
 #pc-backup-box{margin:0 18px 14px;padding:12px 14px;border:1px dashed #90caf9;background:#f3f8ff;border-radius:10px;font-size:12.5px;color:#29465b}
+
+.pc-modal{position:fixed;inset:0;z-index:99990;display:flex;align-items:center;justify-content:center;padding:18px}
+.pc-modal-mask{position:absolute;inset:0;background:rgba(15,30,45,.48)}
+.pc-modal-dialog{position:relative;z-index:1;width:min(760px,100%);max-height:90vh;display:flex;flex-direction:column;
+  background:#fff;border-radius:12px;box-shadow:0 18px 50px rgba(15,30,45,.32);overflow:hidden}
+.pc-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;
+  border-bottom:1px solid #eef2f6;background:#fbfcfe}
+.pc-modal-title{font-size:15px;font-weight:700;color:#1f2d3d;display:flex;align-items:center;gap:8px}
+.pc-modal-close{appearance:none;border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:#7b8a99;padding:0 2px}
+.pc-modal-close:hover{color:#1f2d3d}
+.pc-modal-body{padding:14px 18px;overflow:auto}
+.pc-modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid #eef2f6;background:#fbfcfe}
 </style>
 
 <div class="pcwrap">
@@ -108,7 +120,7 @@
 
   <div class="pc-card">
     <div class="pc-toolbar">
-      <button type="button" class="pc-btn primary" id="pc-install" data-do="install" <% if inst.state == "running" then %>disabled<% end %>><% if st.installed then %>重新安装核心<% else %>安装核心<% end %></button>
+      <button type="button" class="pc-btn primary" id="pc-install" data-do="install"><% if st.installed then %>重新安装核心<% else %>安装核心<% end %></button>
       <button type="button" class="pc-btn <% if st.running then %>orange<% else %>green<% end %>" id="pc-toggle" data-do="<% if st.running then %>stop<% else %>start<% end %>" <% if not st.installed then %>disabled<% end %>><% if st.running then %>停止<% else %>启动<% end %></button>
       <button type="button" class="pc-btn" id="pc-restart" data-do="restart" <% if not st.installed then %>disabled<% end %>>重启</button>
       <button type="button" class="pc-btn" id="pc-open-panel" data-do="open_panel" <% if not st.installed then %>disabled<% end %>>打开网页面板</button>
@@ -175,14 +187,30 @@
     <div style="margin-top:6px" class="pc-hint">使用与主面板相同的 Launcher 面板密码登录；此入口仅在本次临时面板期间有效，重启后自动回到 Gateway。</div>
   </div>
 
-  <div class="pc-card" id="pc-install-card">
+  <div class="pc-card">
     <div class="pc-card-head">
-      <div class="pc-card-title">&#128230; 安装进度</div>
-      <div class="pc-hint" id="pc-install-step"><%=esc(inst.step or "")%></div>
+      <div class="pc-card-title">&#128220; 运行日志</div>
+      <div class="pc-log-tools">
+        <label class="pc-check"><input type="checkbox" id="pc-debug-input" <% if settings.debug_log then %>checked<% end %>> 诊断日志</label>
+        <label class="pc-check"><input type="checkbox" id="pc-log-auto" checked> 自动刷新</label>
+        <button type="button" class="pc-btn slim" id="pc-log-refresh">刷新</button>
+        <button type="button" class="pc-btn slim" data-do="clear_log">清空</button>
+      </div>
     </div>
-    <div class="pc-card-body">
+    <pre class="pc-log" id="pc-log"><%=logs%></pre>
+  </div>
+</div>
+
+<div class="pc-modal pc-hidden" id="pc-install-modal" role="dialog" aria-modal="true" aria-labelledby="pc-install-modal-title">
+  <div class="pc-modal-mask" id="pc-install-mask"></div>
+  <div class="pc-modal-dialog">
+    <div class="pc-modal-head">
+      <div class="pc-modal-title" id="pc-install-modal-title">&#128230; 安装 / 更新内核 <span class="pc-hint" id="pc-install-step"><%=esc(inst.step or "")%></span></div>
+      <button type="button" class="pc-modal-close" id="pc-install-close" aria-label="关闭">&times;</button>
+    </div>
+    <div class="pc-modal-body">
       <div class="pc-progress"><div class="pc-progress-bar" id="pc-progress-bar" style="width:<%=tonumber(inst.progress) or 0%>%"></div></div>
-      <div class="pc-install-msg" id="pc-install-msg"><% if inst.state == "running" then %><%=esc(inst.message or "正在安装...")%><% elseif inst.state == "failed" then %><span class="pc-pill bad">失败</span> <%=esc(inst.message or "")%><% elseif inst.state == "success" then %><span class="pc-pill ok">完成</span> <%=esc(inst.message or "")%><% else %>尚未执行安装。选择正确的 CPU 架构后点击「安装核心」。<% end %></div>
+      <div class="pc-install-msg" id="pc-install-msg"><% if inst.state == "running" then %><%=esc(inst.message or "正在安装...")%><% elseif inst.state == "failed" then %><span class="pc-pill bad">失败</span> <%=esc(inst.message or "")%><% elseif inst.state == "success" then %><span class="pc-pill ok">完成</span> <%=esc(inst.message or "")%><% else %>尚未执行安装。选择上游、下载线路和 CPU 架构后点击「开始安装」。<% end %></div>
       <div class="pc-install-meta" id="pc-install-meta"><%=esc(profile.label)%> v<%=esc(profile.version)%>；下载地址由插件内置的固定版本与 SHA256 决定；配置不兼容时自动回滚。</div>
       <div class="pc-field" style="margin-top:12px">
         <label>上游来源（切换后需重新安装核心生效）</label>
@@ -192,7 +220,20 @@
           <% end %>
         </select>
         <span class="pc-hint" style="color:#c62828;font-weight:600">注意：只支持单向迁移。切换到社区版后，配置会被改写为社区版格式，无法再切回官方版使用；切换前请先导出备份。</span>
-        <span class="pc-hint">切换只修改下载来源，点击「安装核心」或「重新安装核心」后才会替换二进制。官方版配置可直接被社区版加载；若安装后配置不兼容，会自动回滚原版本与配置。</span>
+        <span class="pc-hint">切换只修改下载来源，点击「开始安装」或「安装所选上游版本」后才会替换二进制。官方版配置可直接被社区版加载；若安装后配置不兼容，会自动回滚原版本与配置。</span>
+      </div>
+      <div class="pc-field" style="margin-top:12px">
+        <label>内核下载线路（GitHub 直连或加速站）</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <select class="pc-select" id="pc-mirror-select" style="flex:1;min-width:220px">
+            <% for _, m in ipairs(mirrors) do %>
+            <option value="<%=m.id%>" <% if settings.mirror == m.id then %>selected<% end %>><%=esc(m.label)%></option>
+            <% end %>
+          </select>
+          <button type="button" class="pc-btn slim" id="pc-mirror-test">测试线路</button>
+        </div>
+        <div id="pc-mirror-results" class="pc-hint" style="margin-top:2px"></div>
+        <span class="pc-hint">自动模式会依次尝试加速站，失败后回退直连；安装器会对每条线路重试并显示下载进度。加速站为第三方中转，只在可接受其风险时使用。</span>
       </div>
       <div class="pc-field" style="margin-top:12px">
         <label>上游二进制资产（仅影响本次安装/更新）</label>
@@ -211,19 +252,10 @@
       </details>
       <% end %>
     </div>
-  </div>
-
-  <div class="pc-card">
-    <div class="pc-card-head">
-      <div class="pc-card-title">&#128220; 运行日志</div>
-      <div class="pc-log-tools">
-        <label class="pc-check"><input type="checkbox" id="pc-debug-input" <% if settings.debug_log then %>checked<% end %>> 诊断日志</label>
-        <label class="pc-check"><input type="checkbox" id="pc-log-auto" checked> 自动刷新</label>
-        <button type="button" class="pc-btn slim" id="pc-log-refresh">刷新</button>
-        <button type="button" class="pc-btn slim" data-do="clear_log">清空</button>
-      </div>
+    <div class="pc-modal-foot">
+      <button type="button" class="pc-btn" id="pc-install-cancel">取消</button>
+      <button type="button" class="pc-btn primary" id="pc-install-confirm">开始安装</button>
     </div>
-    <pre class="pc-log" id="pc-log"><%=logs%></pre>
   </div>
 </div>
 
@@ -323,12 +355,21 @@
       (s.version_mismatch ? ' <span class="pc-pill warn">需重新安装</span>' : '');
     var upSel = $('pc-upstream-select');
     if (upSel && upSel.value !== s.upstream) upSel.value = s.upstream;
+    var mirSel = $('pc-mirror-select');
+    if (mirSel && mirSel.value !== s.mirror) mirSel.value = s.mirror;
     var metaEl = $('pc-install-meta');
     if (metaEl) metaEl.textContent = s.upstream_label + ' v' + s.upstream_version + '；下载地址由插件内置的固定版本与 SHA256 决定；配置不兼容时自动回滚。';
     var installBtn = $('pc-install');
     if (installBtn) {
-      if (s.version_mismatch) installBtn.textContent = '安装所选上游版本';
+      if (s.install_state === 'running') installBtn.textContent = '安装中...';
+      else if (s.version_mismatch) installBtn.textContent = '安装所选上游版本';
       else installBtn.textContent = s.installed ? '重新安装核心' : '安装核心';
+    }
+    var confirmBtn = $('pc-install-confirm');
+    if (confirmBtn) {
+      if (s.install_state === 'running') confirmBtn.textContent = '正在安装...';
+      else if (s.version_mismatch) confirmBtn.textContent = '安装所选上游版本';
+      else confirmBtn.textContent = s.installed ? '重新安装核心' : '开始安装';
     }
     setText('pc-arch', s.arch_raw + ' / ' + s.arch_distrib + (s.arch_cpu && s.arch_cpu !== '-' ? ' / CPU v' + s.arch_cpu : ''));
     var assetEl = $('pc-asset');
@@ -346,7 +387,13 @@
       toggle.setAttribute('data-do', s.running ? 'stop' : 'start');
       toggle.className = 'pc-btn ' + (s.running ? 'orange' : 'green');
     }
-    setDisabled('pc-install', s.install_state === 'running');
+    var installing = s.install_state === 'running';
+    setDisabled('pc-install', false);
+    setDisabled('pc-install-confirm', installing);
+    setDisabled('pc-upstream-select', installing);
+    setDisabled('pc-mirror-select', installing);
+    setDisabled('pc-mirror-test', installing);
+    setDisabled('pc-asset-select', installing);
     setDisabled('pc-toggle', !s.installed);
     setDisabled('pc-restart', !s.installed);
     setDisabled('pc-open-panel', !s.installed);
@@ -408,14 +455,8 @@
     if (!btn || btn.disabled) return;
     var doName = btn.getAttribute('data-do');
     if (doName === 'install') {
-      var sel = $('pc-asset-select');
-      var asset = sel ? sel.value : '';
-      var target = LAST ? (LAST.upstream_label + ' v' + LAST.upstream_version) : 'PicoClaw';
-      var warn = (LAST && LAST.upstream === 'community' && LAST.installed && LAST.version !== LAST.upstream_version)
-        ? '\n\n注意：只支持单向迁移，切换到社区版后无法再切回官方版使用。'
-        : '';
-      if (!window.confirm((LAST && LAST.installed ? ('将按 ' + target + ' 重新安装并覆盖当前核心，是否继续？') : ('开始安装 ' + target + '？')) + warn)) return;
-      api('install', {asset: asset});
+      $('pc-install-modal').classList.remove('pc-hidden');
+      refreshStatus();
     } else if (doName === 'uninstall') {
       if (!window.confirm('卸载核心程序（保留 /root/.picoclaw 配置数据）？')) return;
       api('uninstall');
@@ -446,6 +487,56 @@
       }
     }
     api('save_upstream', {upstream: val});
+  });
+
+  $('pc-mirror-select').addEventListener('change', function () {
+    api('save_mirror', {mirror: this.value});
+  });
+
+  function renderMirrorResults(list) {
+    var box = $('pc-mirror-results');
+    if (!box) return;
+    if (!list || !list.length) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 14px">' +
+      list.map(function (r) {
+        var pill = r.ok ? '<span class="pc-pill ok">可用</span>' : '<span class="pc-pill bad">不可用</span>';
+        var extra = r.ok && r.latency_ms ? (' · ' + (r.latency_ms / 1000).toFixed(2) + ' s') : (r.code ? (' · HTTP ' + esc(r.code)) : '');
+        return '<div style="display:flex;justify-content:space-between;gap:8px"><span>' + esc(r.label) + '</span><span>' + pill + esc(extra) + '</span></div>';
+      }).join('') + '</div>';
+  }
+
+  $('pc-mirror-test').addEventListener('click', function () {
+    var btn = this;
+    var old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '测试中...';
+    api('test_mirrors').then(function (j) {
+      if (j && j.ok && j.results) renderMirrorResults(j.results);
+      btn.disabled = false;
+      btn.textContent = old;
+    });
+  });
+
+  function closeInstallModal() {
+    $('pc-install-modal').classList.add('pc-hidden');
+  }
+  $('pc-install-close').addEventListener('click', closeInstallModal);
+  $('pc-install-cancel').addEventListener('click', closeInstallModal);
+  $('pc-install-mask').addEventListener('click', closeInstallModal);
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') closeInstallModal();
+  });
+
+  $('pc-install-confirm').addEventListener('click', function () {
+    if (!LAST || BUSY) return;
+    var sel = $('pc-asset-select');
+    var asset = sel ? sel.value : '';
+    var target = LAST.upstream_label + ' v' + LAST.upstream_version;
+    var warn = (LAST.upstream === 'community' && LAST.installed && LAST.version !== LAST.upstream_version)
+      ? '\n\n注意：只支持单向迁移，切换到社区版后无法再切回官方版使用。'
+      : '';
+    if (!window.confirm((LAST.installed ? ('将按 ' + target + ' 重新安装并覆盖当前核心，是否继续？') : ('开始安装 ' + target + '？')) + warn)) return;
+    api('install', {asset: asset});
   });
 
   $('pc-export').addEventListener('click', function () {

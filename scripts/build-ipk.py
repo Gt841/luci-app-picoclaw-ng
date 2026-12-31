@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build IPK + source tarball for luci-app-picoclaw-ng v3.0.3
+Build IPK + source tarball for luci-app-picoclaw-ng v3.0.4
 
 沿用 v1.1.6 的 tar.gz 三层嵌套做法（不用 AR），本版差异：
   - OpenClash 风格生命周期页面：启停/重启/自启/面板/导出/日志
@@ -23,7 +23,7 @@ import time
 import hashlib
 
 PKG_NAME = "luci-app-picoclaw-ng"
-PKG_VERSION = "3.0.3"
+PKG_VERSION = "3.0.4"
 PKG_RELEASE = "1"
 PKG_ARCH = "all"
 

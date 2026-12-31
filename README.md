@@ -25,6 +25,7 @@ Install, start and configure PicoClaw from the browser — no SSH, no manual bin
 - **Lifecycle controls**: install / update, start, stop, restart, open web panel, backup panel, close panel, toggle autostart, clear runtime log.
 - **Architecture-aware install**: `uname -m` first, then `DISTRIB_ARCH` from `/etc/openwrt_release`, then `/proc/cpuinfo`; maps to official `Linux_*` assets, with a manual dropdown in the install card as fallback.
 - **Background installer**: a procd oneshot performs download, verification, extraction and replacement; the page polls step and progress, so it never gets stuck.
+- **Kernel download mirrors**: choose auto (try gh-proxy.com → ghproxy.net → ghfast.top, then fall back to direct), direct GitHub, or a specific mirror; a "test mirrors" button shows availability and latency, and the installer retries each line in turn.
 - **Integrity checks**: SHA256 verification, binaries located anywhere in the extracted tree, version self-check, automatic rollback on failure.
 - **Upstream presets and switching**: includes official `sipeed/picoclaw` (`0.3.1`) and community-maintained `afjcjsbx/picoclaw` (`0.5.11`), each pinned with per-arch SHA256. Pick the upstream in the install card and reinstall the core to apply; the config is checked against the new binary and the previous binary/config are rolled back automatically if it cannot be loaded.
 - **Data export**: download config, skills, memory or everything as a tarball.

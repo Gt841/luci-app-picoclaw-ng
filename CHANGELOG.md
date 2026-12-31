@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.0.4] - 2026-12-31
+
+### Added
+- **安装/更新弹窗** — 上游来源、下载线路、CPU 资产与安装进度/日志收进弹窗，页面主界面不再常驻显示；点击「安装核心 / 重新安装核心 / 安装所选上游版本」时触发弹窗，安装过程中保持弹窗展示进度
+- **内核下载线路** — 安装弹窗新增下载线路选择（自动 / 直连 GitHub / ghproxy.net / gh-proxy.com / ghfast.top）与「测试线路」按钮；安装器按自动或指定线路逐条重试，连接超时自动切换下一条并回退直连，解决国内网络直连 GitHub 下载内核超时（curl exit 28）的问题
+
 ## [3.0.3] - 2026-12-31
 
 ### Added
